@@ -285,37 +285,34 @@ def generate_tree(tokenized_list):
     ['2', '2_Second_Topic_cc6290ab7.md',
         [['1', '2_1_a_Thought_on_Second_Topic_176fb43ae.md']]]]
 
+    If several notes share one ordering, they become consecutive siblings,
+    sorted by filename. The first one keeps the notes below that ordering.
+
     :param tokenized_list: the tokenized list of hierchical files
     :type tokenized_list: list
     :return: structured tree
     :rtype: list
     """
-    # prepare canonical correction of keys in each
-    # level of recursion
-    tree_keys = [x[0][0] for x in tokenized_list]
-    tree_keys.sort()
-    # remove duplicates
-    tree_keys = list(dict.fromkeys(tree_keys))
-    corrections_elements_dict = corrections_elements(tree_keys)
+    corrections_elements_dict = corrections_elements(
+        sorted({x[0][0] for x in tokenized_list}))
     tree = []
-    for tree_key in tree_keys:
-        sub_tree = []
-        sub_tokenized_list = []
-        sub_tree.append(corrections_elements_dict[tree_key])
-        for x in tokenized_list:
-            if x[0][0] == tree_key:
-                if len(x[0]) == 1:
-                    sub_tree.append(x[1])
-                else:
-                    sub_tokenized_list.append([x[0][1:], x[1]])
-                    # sub_tree.append(generate_tree([x[0][1:],x[1]]))
-        # sub_tree.append([[x[0][1:],
-        # x[1]] for x in tokenized_list if x[0][0] == tree_key])
-        if len(sub_tokenized_list) > 0:
-            sub_tree.append(generate_tree(sub_tokenized_list))
-        tree.append(sub_tree)
-    tree.sort(key=lambda x: x[0])
-    return tree
+    for tree_key in sorted(
+            corrections_elements_dict, key=corrections_elements_dict.get):
+        filenames = sorted(
+            x[1] for x in tokenized_list if x[0] == [tree_key])
+        sub_tokenized_list = [
+            [x[0][1:], x[1]] for x in tokenized_list
+            if x[0][0] == tree_key and len(x[0]) > 1]
+        node = filenames[:1]
+        if sub_tokenized_list:
+            node.append(generate_tree(sub_tokenized_list))
+        tree.append(node)
+        # further notes with the same ordering become siblings
+        tree.extend([filename] for filename in filenames[1:])
+    number_of_necessary_digits = len(str(len(tree)))
+    return [
+        [str(position).zfill(number_of_necessary_digits)] + node
+        for position, node in enumerate(tree, start=1)]
 
 
 def isLeaf(node):
@@ -468,16 +465,23 @@ def reorganize_filenames(tree, path=None, final=None):
 
 
 def create_rename_commands(potential_changes_of_filenames):
-    changes_of_filenames = [
-        cli.Rename_command(
-            old_filename=x[1],
-            new_filename=(
-                x[0]
-                + '_'
-                + hf.get_filename_components(x[1])[1]
-                + '_'
-                + hf.get_filename_components(x[1])[2]
-                + '.md'))
-        for x in potential_changes_of_filenames
-        if x[0] != hf.get_filename_components(x[1])[0]]
-    return changes_of_filenames
+    """creates the commands in an order that never overwrites a file
+
+    Copies of a note may differ in their ordering only, so that a new name
+    can still be in use by a file that has to be renamed first.
+    """
+    pending = {}
+    for ordering, filename in potential_changes_of_filenames:
+        old_ordering, base_filename, id = hf.get_filename_components(filename)
+        if ordering != old_ordering:
+            pending[filename] = f'{ordering}_{base_filename}_{id}.md'
+    commands = []
+    while pending:
+        ready = [old for old, new in pending.items() if new not in pending]
+        if not ready:
+            # Leave files alone that could only be renamed in a circle.
+            break
+        for old in ready:
+            commands.append(cli.Rename_command(
+                old_filename=old, new_filename=pending.pop(old)))
+    return commands

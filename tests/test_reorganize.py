@@ -153,6 +153,65 @@ def test_attachments_are_never_renamed():
     assert zt.reorganize.generate_tokenized_list(attachments) == []
 
 
+def _planned_orderings(filenames):
+    tree = zt.reorganize.generate_tree(
+        zt.reorganize.generate_tokenized_list(filenames))
+    return zt.reorganize.reorganize_filenames(tree)
+
+
+def test_duplicate_orderings_get_consecutive_numbers():
+    """The first note by name keeps the children, the others follow"""
+    filenames = [
+        '01_A_000000001.md',
+        '02_C_000000003.md',
+        '02_B_000000002.md',
+        '02_1_D_000000004.md',
+        '02_1_E_000000005.md',
+        '02_1_1_F_000000006.md',
+        '05_G_000000007.md']
+    expected = [
+        ['1', '01_A_000000001.md'],
+        ['2', '02_B_000000002.md'],
+        ['2_1', '02_1_D_000000004.md'],
+        ['2_1_1', '02_1_1_F_000000006.md'],
+        ['2_2', '02_1_E_000000005.md'],
+        ['3', '02_C_000000003.md'],
+        ['4', '05_G_000000007.md']]
+    assert _planned_orderings(filenames) == expected
+    # the order of the directory listing must not matter
+    assert _planned_orderings(filenames[::-1]) == expected
+
+
+def test_duplicates_count_for_leading_zeros():
+    filenames = [f'{i}_Note_00000000{i}.md' for i in range(1, 10)]
+    filenames.append('9_Other_00000000a.md')
+    orderings = [change[0] for change in _planned_orderings(filenames)]
+    assert orderings == [f'{i:02}' for i in range(1, 11)]
+
+
+def test_notes_without_ordering_get_consecutive_numbers():
+    assert _planned_orderings([
+        'B_000000002.md', '5_C_000000003.md', 'A_000000001.md']) == [
+            ['1', 'A_000000001.md'],
+            ['2', 'B_000000002.md'],
+            ['3', '5_C_000000003.md']]
+
+
+def test_rename_commands_never_overwrite_a_pending_file():
+    """Copies of a note share title and ID, only the number differs"""
+    files = ['1_A_00000000a.md', '1_B_00000000b.md',
+             '2_B_00000000b.md', '3_B_00000000b.md']
+    commands = zt.reorganize.create_rename_commands(_planned_orderings(files))
+    assert len(commands) == 3
+    existing = set(files)
+    for command in commands:
+        assert command.new_filename not in existing
+        existing.remove(command.old_filename)
+        existing.add(command.new_filename)
+    assert existing == {'1_A_00000000a.md', '2_B_00000000b.md',
+                        '3_B_00000000b.md', '4_B_00000000b.md'}
+
+
 def test_generate_tree():
     test_list = [
         '1_first_topic_41b4e4f8f.md',

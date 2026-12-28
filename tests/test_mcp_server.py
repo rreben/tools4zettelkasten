@@ -182,6 +182,29 @@ def test_reorganize_keeps_attachments_and_numeric_order(tmp_path, monkeypatch):
 
 
 @requires_mcp
+def test_reorganize_resolves_duplicate_orderings(tmp_path, monkeypatch):
+    monkeypatch.setattr(mcp_module.st, 'ZETTELKASTEN', str(tmp_path))
+    image = tmp_path / 'images' / 'bild.png'
+    image.parent.mkdir()
+    image.write_bytes(b'PNG')
+    (tmp_path / '01_A_000000001.md').write_text(
+        '[C](02_C_000000003.md) [D](02_1_D_000000004.md) ![](images/bild.png)')
+    for name in ['02_B_000000002.md', '02_C_000000003.md',
+                 '02_1_D_000000004.md']:
+        (tmp_path / name).write_text(name)
+
+    result = mcp_module.execute_reorganize(confirm=True)
+    assert result['success'] and not result['errors']
+    assert {path.name for path in tmp_path.glob('*.md')} == {
+        '1_A_000000001.md', '2_B_000000002.md', '2_1_D_000000004.md',
+        '3_C_000000003.md'}
+    assert (tmp_path / '1_A_000000001.md').read_text() == (
+        '[C](3_C_000000003.md) [D](2_1_D_000000004.md) ![](images/bild.png)')
+    assert image.read_bytes() == b'PNG'
+    assert mcp_module.execute_reorganize(confirm=True)['files_renamed'] == 0
+
+
+@requires_mcp
 def test_reorganize_reports_missing_ambiguous_and_wiki_links(tmp_path, monkeypatch):
     monkeypatch.setattr(mcp_module.st, 'ZETTELKASTEN', str(tmp_path))
     text = ('[missing](Old_000000004.md) [ambiguous](Old_000000002.md)\n'

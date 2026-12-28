@@ -118,7 +118,9 @@ follows:
 
 This way you will always have a clean alphanumeric numbering of the Zettel /
 Markdown files. Numbers are compared by value, so ``9`` comes before ``10``
-even without leading zeros. Only Markdown files are treated as notes: other
+even without leading zeros. If several notes share the same number, they get
+consecutive numbers in alphabetical order, and the first one keeps the notes
+below that number. Only Markdown files are treated as notes: other
 files in the directory, such as images or PDFs, are neither renamed nor listed
 as notes in the web UI.
 
