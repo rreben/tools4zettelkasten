@@ -117,6 +117,42 @@ def test_corrections_elements_shrink():
     assert corrections_elements['11'] == '4'
 
 
+def test_corrections_elements_without_leading_zeros():
+    """The largest number decides about the order, not the count of keys"""
+    corrections = zt.reorganize.corrections_elements(
+        ['1', '10', '100', '2', '9', '9a'])
+    assert corrections == {
+        '1': '1', '2': '2', '9': '3', '9a': '4', '10': '5', '100': '6'}
+
+
+def test_numbers_without_leading_zeros_keep_their_order():
+    """1, 2, 9, 10 must not become 1, 10, 2, 9 on any level"""
+    changes = zt.reorganize.reorganize_filenames(
+        zt.reorganize.generate_tree(zt.reorganize.generate_tokenized_list([
+            '10_Ten_00000000a.md',
+            '1_One_000000001.md',
+            '9_Nine_000000009.md',
+            '2_Two_000000002.md',
+            '2_10_Two_ten_00000002a.md',
+            '2_9_Two_nine_000000029.md'])))
+    assert changes == [
+        ['1', '1_One_000000001.md'],
+        ['2', '2_Two_000000002.md'],
+        ['2_1', '2_9_Two_nine_000000029.md'],
+        ['2_2', '2_10_Two_ten_00000002a.md'],
+        ['3', '9_Nine_000000009.md'],
+        ['4', '10_Ten_00000000a.md']]
+
+
+def test_attachments_are_never_renamed():
+    """Only Markdown files are notes, all other files keep their names"""
+    attachments = [
+        'bild.png', 'paper.pdf', '2_1_foto.png', 'data_9e051e2c4.csv']
+    assert zt.reorganize.attach_missing_ids(attachments) == []
+    assert zt.reorganize.attach_missing_orderings(attachments) == []
+    assert zt.reorganize.generate_tokenized_list(attachments) == []
+
+
 def test_generate_tree():
     test_list = [
         '1_first_topic_41b4e4f8f.md',
