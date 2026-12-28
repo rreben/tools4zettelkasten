@@ -141,7 +141,7 @@ def test_mcp_tools_registered():
         'preview_reorganize', 'execute_reorganize'
     ]
     mcp_instance = mcp_module.mcp
-    tool_list = asyncio.get_event_loop().run_until_complete(mcp_instance.list_tools())
+    tool_list = asyncio.run(mcp_instance.list_tools())
     registered_names = [tool.name for tool in tool_list]
     for tool_name in expected_tools:
         assert tool_name in registered_names, f"Tool {tool_name} not registered"
@@ -153,7 +153,7 @@ def test_mcp_tools_registered():
 
 def test_mcp_server_no_importlib():
     """Test that mcp_server.py does not use importlib hack."""
-    server_path = Path(__file__).parent.parent / 'tools4zettelkasten' / 'mcp_server.py'
+    server_path = Path(zt.__file__).parent / 'mcp_server.py'
     server_code = server_path.read_text()
     assert 'importlib' not in server_code
 

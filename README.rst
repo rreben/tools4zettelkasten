@@ -502,6 +502,19 @@ How to contribute?
 See https://rreben.github.io/tools4zettelkasten/ for more information on how to
 build and use this project.
 
+GitHub Actions runs the test suite for every pull request and every push to
+``master``. It installs the package from scratch on several Python versions and
+tests that installed copy, including the start of the MCP server. One of the
+runs installs Graphviz and all optional dependencies. To run the suite locally:
+
+.. code-block:: sh
+
+    pip install '.[mcp]' pytest
+    python -m pytest tests/ -v
+
+Tests for optional features are skipped if their dependencies are missing. For
+the complete suite install ``'.[mcp,rag]'`` and Graphviz.
+
 See https://www.mycelium-of-knowledge.org/ for a discussion of the project.
 
 The documentation can also be found at

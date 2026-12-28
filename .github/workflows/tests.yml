@@ -1,0 +1,89 @@
+name: Tests
+
+# pull_request (not pull_request_target): code from forks runs with a
+# read-only token and without access to secrets.
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Python ${{ matrix.python }} (${{ matrix.install }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Oldest supported version. The MCP SDK requires Python 3.10.
+          - python: "3.9"
+            install: "."
+            modules: "tools4zettelkasten"
+          - python: "3.10"
+            install: ".[mcp]"
+            modules: "tools4zettelkasten.mcp_server"
+          # Everything installed: no test may be skipped here.
+          - python: "3.12"
+            install: ".[mcp,rag]"
+            modules: "tools4zettelkasten.mcp_server, chromadb, sentence_transformers, openai"
+            rag: true
+          - python: "3.14"
+            install: ".[mcp]"
+            modules: "tools4zettelkasten.mcp_server"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install Graphviz
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q graphviz
+
+      # The default PyTorch wheel pulls in several gigabytes of CUDA libraries.
+      - name: Install CPU-only PyTorch
+        if: matrix.rag
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Cache the embedding model
+        if: matrix.rag
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/huggingface
+          key: huggingface-paraphrase-multilingual-MiniLM-L12-v2
+
+      - name: Install the package
+        run: python -m pip install '${{ matrix.install }}' pytest
+
+      # The tests put their parent directory first on sys.path. Running a copy
+      # outside the checkout tests the installed package, not the source tree.
+      - name: Copy the tests out of the checkout
+        run: |
+          mkdir "$RUNNER_TEMP/suite"
+          cp -r tests "$RUNNER_TEMP/suite/"
+
+      # Tests skip themselves when a dependency cannot be imported. Fail here
+      # instead, so that a broken installation is not reported as a success.
+      - name: Check the installation
+        working-directory: ${{ runner.temp }}/suite
+        run: |
+          dot -V
+          python -c "import ${{ matrix.modules }}"
+          python -c "import tools4zettelkasten as t; print(t.__file__); assert 'site-packages' in t.__file__"
+
+      - name: Run the tests
+        if: ${{ !cancelled() }}
+        working-directory: ${{ runner.temp }}/suite
+        run: python -m pytest tests -v -rs
