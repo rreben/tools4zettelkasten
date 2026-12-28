@@ -132,6 +132,12 @@ Check these links manually. The MCP tools ``preview_reorganize`` and
 ``execute_reorganize`` return these cases in ``unresolved_links`` with the
 source file, target and reason.
 
+Finally, ``reorganize`` scans all notes again and lists every link that
+still uses an old filename although its ID belongs to exactly one note.
+This can happen when you decline the link corrections or a file cannot be
+written. ``execute_reorganize`` returns these links in ``stale_links``;
+the list is empty after a complete run.
+
 Collection: export an excerpt as PDF or Markdown
 ------------------------------------------------
 

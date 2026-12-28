@@ -203,3 +203,48 @@ def test_reorganize_repairs_links_after_moving_the_target(tmp_path, monkeypatch)
     assert not mcp_module.preview_reorganize()['fix_links']
     assert not zt.reorganize.get_list_of_invalid_links(
         mcp_module.get_zettelkasten_manager())
+
+
+@requires_mcp
+def test_reorganize_reports_links_it_could_not_write(tmp_path, monkeypatch):
+    monkeypatch.setattr(mcp_module.st, 'ZETTELKASTEN', str(tmp_path))
+    old, new = '3_Target_000000003.md', '2_Target_000000003.md'
+    (tmp_path / '1_Source_000000001.md').write_text(f'[ä]({old})')
+    (tmp_path / old).write_text('Target')
+
+    def fail(*_):
+        raise OSError('read-only')
+
+    with monkeypatch.context() as patch:
+        patch.setattr(zt.persistency.PersistencyManager,
+                      'overwrite_file_content', fail)
+        result = mcp_module.execute_reorganize(confirm=True)
+    assert result['links_fixed'] == 0 and len(result['errors']) == 1
+    assert result['stale_links'] == [
+        {'file': '1_Source_000000001.md', 'target': old, 'current': new}]
+    # A second run repairs what the first one could not write.
+    result = mcp_module.execute_reorganize(confirm=True)
+    assert result['links_fixed'] == 1 and result['stale_links'] == []
+
+
+@requires_mcp
+def test_full_reorganize_cycle_leaves_no_stale_links(tmp_path, monkeypatch):
+    """Rename many notes that link to each other in all supported forms."""
+    monkeypatch.setattr(mcp_module.st, 'ZETTELKASTEN', str(tmp_path))
+    names = [f'{n:03}_Note_{n:09x}.md' for n in range(1, 200, 2)]
+    forms = ('[Zurück – „Öl“](./{}#L15)', '[ß](../mycelium/{})',
+             '[plain]({})', '[ref][r]\n\n[r]: {}')
+    for n, name in enumerate(names):
+        target = names[(n + 7) % len(names)]
+        (tmp_path / name).write_text(
+            forms[n % 4].format(target) + f'\n\n`[code]({target})`',
+            encoding='utf-8')
+
+    result = mcp_module.execute_reorganize(confirm=True)
+    assert result['success'] and not result['errors']
+    assert result['files_renamed'] > 0 and result['links_fixed'] > 0
+    assert result['stale_links'] == [] and result['unresolved_links'] == []
+    links = zt.reorganize.get_list_of_links(
+        mcp_module.get_zettelkasten_manager())
+    assert len(links) == len(names)
+    assert all((tmp_path / link.target).is_file() for link in links)

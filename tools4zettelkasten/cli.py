@@ -373,6 +373,11 @@ def reorganize():
     list_of_commands = ro.generate_list_of_link_correction_commands(
         persistencyManager)
     batch_replace(list_of_commands, persistencyManager)
+    print('Checking for remaining stale links')
+    stale_links = ro.find_stale_links(persistencyManager)
+    for stale in stale_links:
+        print(f"{stale['file']}: {stale['target']} is now {stale['current']}")
+    print(f"{len(stale_links)} stale links remaining")
 
 
 @click.command(help='analyse your Zettelkasten')
