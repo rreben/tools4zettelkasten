@@ -6,7 +6,7 @@ import sys
 from . import handle_filenames as hf
 from . import cli as cli
 from . import settings as set
-from .persistency import PersistencyManager
+from .persistency import PersistencyManager, is_markdown_file
 from .markdown_links import destinations, note_id
 from dataclasses import dataclass
 from functools import partial
@@ -89,9 +89,12 @@ def get_list_of_links_from_file(filename, lines_of_filecontent):
 
 
 def attach_missing_orderings(file_name_list):
-    """attaches the missing orderings to the files in the file_name_list"""
+    """attaches the missing orderings to the notes in the file_name_list
+
+    Files that are not Markdown (attachments) are skipped.
+    """
     command_list = []
-    for filename in file_name_list:
+    for filename in filter(is_markdown_file, file_name_list):
         oldfilename = filename
         note = hf.create_Note(filename)
         if note.ordering == '':
@@ -121,6 +124,7 @@ def attach_missing_ids(file_name_list):
 
     Remark: The Ids are seeded with the timestamp. So the Ids will
     change with every new run of the program or test.
+    Files that are not Markdown (attachments) are skipped.
 
     :param file_name_list: List of files in a given directory which might
         contain filenames with missing ids.
@@ -132,7 +136,7 @@ def attach_missing_ids(file_name_list):
     *   Implement mechanism to resolve hash collisions
     """
     command_list = []
-    for filename in file_name_list:
+    for filename in filter(is_markdown_file, file_name_list):
         oldfilename = filename
         note = hf.create_Note(filename)
         if note.id == '':
@@ -162,15 +166,18 @@ def generate_tokenized_list(zettelkasten_list):
 
     ['5_10_Senescent_cells_9e051e2c4.md',
     '1_2_reframe_your_goal_as_a_learning_goal_ab9df245b.md',
-    '2_1a_render_md_files_with_python_and_flask.md_41e5a496c',
-    '2_5_homebrew.md_282f521b1']
+    '2_1a_render_md_files_with_python_and_flask_41e5a496c.md',
+    '2_5_homebrew_282f521b1.md']
 
     Then the function will return:
 
     [[['5', '10'], '5_10_Senescent_cells_9e051e2c4.md'],
     [['1', '2'], '1_2_reframe_your_goal_as_a_learning_goal_ab9df245b.md'],
-    [['2', '1a'], '2_1a_render_md_files_with_python_and_flask.md_41e5a496c'],
-    [['2', '5'], '2_5_homebrew.md_282f521b1']]
+    [['2', '1a'], '2_1a_render_md_files_with_python_and_flask_41e5a496c.md'],
+    [['2', '5'], '2_5_homebrew_282f521b1.md']]
+
+    Files that are not Markdown (attachments) are skipped, so that they
+    neither get renamed nor take up a number in the hierarchy.
 
     :param zettelkasten_list: the list of filennames
     :type zettelkasten_list: list
@@ -178,7 +185,7 @@ def generate_tokenized_list(zettelkasten_list):
     :rtype: list
     """
     tokenized_list = []
-    for filename in zettelkasten_list:
+    for filename in filter(is_markdown_file, zettelkasten_list):
         filename_components = hf.get_filename_components(filename)
         numbering_in_filename_and_filename = [
             re.split(r'_', filename_components[0]), filename]
@@ -217,32 +224,18 @@ def corrections_elements(list_of_keys):
              a canonical numbering
     :rtype: dictionary
     """
-    list_of_keys_with_leading_zeros = []
-    corrections_elements_dict = {}
-    number_of_necessary_digits = len(str(abs(len(list_of_keys))))
-    # sort keys in a way that
-    # 8, 8a, 10, 11
-    # is sorted like
-    # 08, 08a, 10, 11
-    # and not like
-    # 10, 11, 8, 8a what a simple sort would do
-    for i in range(len(list_of_keys)):
-        number_of_digits = sum(c.isdigit() for c in list_of_keys[i])
-        leading_zeros = '0' * (number_of_necessary_digits - number_of_digits)
-        list_of_keys_with_leading_zeros.append(
-            [list_of_keys[i], leading_zeros + list_of_keys[i]])
-    list_of_keys_with_leading_zeros.sort(key=lambda x: x[1])
-    # now form canonical numbering scheme and make the corrections
-    # as elements of the dictionary
-    for i in range(len(list_of_keys_with_leading_zeros)):
-        j = i + 1
-        number_of_digits = sum(c.isdigit() for c in str(j))
-        leading_zeros = '0' * (number_of_necessary_digits - number_of_digits)
-        list_of_keys_with_leading_zeros[i].append(leading_zeros + str(j))
-        corrections_elements_dict[
-            list_of_keys_with_leading_zeros[i][0]] = (
-                list_of_keys_with_leading_zeros[i][2])
-    return corrections_elements_dict
+    number_of_necessary_digits = len(str(len(list_of_keys)))
+
+    # sort by the value of the leading number, so that
+    # 8, 8a, 10, 11 is not sorted like 10, 11, 8, 8a
+    def numeric_order(key):
+        number, suffix = re.match(r'(\d*)(.*)', key, re.DOTALL).groups()
+        return int(number or -1), suffix
+
+    return {
+        key: str(position).zfill(number_of_necessary_digits)
+        for position, key in enumerate(
+            sorted(list_of_keys, key=numeric_order), start=1)}
 
 
 def generate_tree(tokenized_list):

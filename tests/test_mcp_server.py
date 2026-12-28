@@ -159,6 +159,29 @@ def test_mcp_server_no_importlib():
 
 
 @requires_mcp
+def test_reorganize_keeps_attachments_and_numeric_order(tmp_path, monkeypatch):
+    monkeypatch.setattr(mcp_module.st, 'ZETTELKASTEN', str(tmp_path))
+    names = ['1_One_000000001.md', '2_Two_000000002.md',
+             '9_Nine_000000009.md', '10_Ten_00000000a.md',
+             'bild.png', 'paper.pdf', '2_foto.png']
+    for name in names:
+        (tmp_path / name).write_bytes(name.encode())
+
+    preview = mcp_module.preview_reorganize()
+    assert not preview['add_ids'] and not preview['add_orderings']
+    result = mcp_module.execute_reorganize(confirm=True)
+    assert result['success'] and not result['errors']
+    assert {path.name: path.read_text() for path in tmp_path.iterdir()} == {
+        '1_One_000000001.md': '1_One_000000001.md',
+        '2_Two_000000002.md': '2_Two_000000002.md',
+        '3_Nine_000000009.md': '9_Nine_000000009.md',
+        '4_Ten_00000000a.md': '10_Ten_00000000a.md',
+        'bild.png': 'bild.png',
+        'paper.pdf': 'paper.pdf',
+        '2_foto.png': '2_foto.png'}
+
+
+@requires_mcp
 def test_reorganize_reports_missing_ambiguous_and_wiki_links(tmp_path, monkeypatch):
     monkeypatch.setattr(mcp_module.st, 'ZETTELKASTEN', str(tmp_path))
     text = ('[missing](Old_000000004.md) [ambiguous](Old_000000002.md)\n'
