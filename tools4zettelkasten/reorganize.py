@@ -59,6 +59,24 @@ def generate_list_of_link_correction_commands(
     return [commands[key] for key in sorted(commands)]
 
 
+def find_stale_links(persistency_manager: PersistencyManager):
+    """List links to an outdated filename whose ID still has a unique note.
+
+    After a complete reorganization this list is empty. Links whose ID is
+    missing or ambiguous are not stale, because no current name is known.
+    """
+    files = persistency_manager.get_list_of_filenames()
+    existing = frozenset(files)
+    targets = generate_dictionary(files)
+    stale = []
+    for source, dest in _note_destinations(persistency_manager, files):
+        current = targets.get(note_id(dest.filename))
+        if current and dest.filename not in existing:
+            stale.append(
+                dict(file=source, target=dest.filename, current=current))
+    return stale
+
+
 def _note_destinations(manager, files, report=None):
     for filename in files:
         if manager.is_markdown_file(filename):

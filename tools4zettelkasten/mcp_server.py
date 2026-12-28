@@ -696,6 +696,7 @@ def execute_reorganize(confirm: bool = False) -> dict[str, Any]:
     1. Add missing IDs to files
     2. Rename files to normalize the ordering scheme
     3. Fix broken links and list skipped targets in unresolved_links
+    4. Scan again and list links that still use an old filename in stale_links
 
     Args:
         confirm: Must be True to actually execute changes
@@ -714,6 +715,7 @@ def execute_reorganize(confirm: bool = False) -> dict[str, Any]:
         "files_renamed": 0,
         "links_fixed": 0,
         "unresolved_links": [],
+        "stale_links": [],
         "errors": []
     }
 
@@ -755,6 +757,9 @@ def execute_reorganize(confirm: bool = False) -> dict[str, Any]:
                 results["links_fixed"] += 1
             except Exception as e:
                 results["errors"].append(f"Failed to fix link in {cmd.filename}: {e}")
+
+        # Step 4: Verify the result against the files on disk
+        results["stale_links"] = ro.find_stale_links(manager)
 
         results["success"] = True
 

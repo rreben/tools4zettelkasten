@@ -6,6 +6,7 @@ from itertools import accumulate
 from urllib.parse import quote, unquote
 
 from markdown_it import MarkdownIt
+from markdown_it.rules_block import reference
 from markdown_it.rules_inline import link
 
 
@@ -48,6 +49,15 @@ def _positioned_link(state, silent):
             angle = state.src[pos] == '<'
             token.meta['span'] = (start, state.pos, pos + angle, dest.pos - angle)
     return True
+
+
+def _reference(state, start_line, end_line, silent):
+    # CommonMark has no footnotes and reads "[^1]: [label](note.md)" as a
+    # reference definition, which would hide the link inside it.
+    pos = state.bMarks[start_line] + state.tShift[start_line]
+    if re.match(r'\[\^[^\]\n]+\]:[ \t]*\[', state.src[pos:state.eMarks[start_line]]):
+        return False
+    return reference(state, start_line, end_line, silent)
 
 
 def _wiki(state, silent):
@@ -107,6 +117,7 @@ def destinations(text, on_wiki=None):
     """Yield only local note links, with offsets in the original text."""
     parser = MarkdownIt('commonmark', {'store_labels': True,
                                         'inline_definitions': True})
+    parser.block.ruler.at('reference', _reference)
     parser.inline.ruler.at('link', _positioned_link)
     parser.inline.ruler.after('link', 'wiki', _wiki)
     lines = text.split('\n')
