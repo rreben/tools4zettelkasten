@@ -2,7 +2,6 @@
 # Copyright (c) 2022 Dr. Rupert Rebentisch
 # Licensed under the MIT license
 
-from ast import Str
 from flask import (
     Flask, render_template, send_from_directory, redirect, url_for, request,
     session, jsonify, abort)
@@ -61,7 +60,7 @@ def run_flask_server():
     app.run(host='127.0.0.1', port=5001)
 
 
-def url_for_file(filename) -> Str:
+def url_for_file(filename) -> str:
     URL = url_for('show_md_file', file=filename)
     return URL
 

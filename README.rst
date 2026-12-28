@@ -347,15 +347,24 @@ How to setup the tools4zettelkasten?
 ====================================
 
 Right now ``tools4zettelkasten`` is still in alpha mode. You need to download
-or clone the repo. You can start the scripts via the command line:
+or clone the repo. Python 3.9 or newer is required. Install the package with
+its dependencies from the project directory, preferably in a virtual
+environment:
+
+.. code-block:: sh
+
+    python -m venv venv
+    source venv/bin/activate
+    pip install .
+
+Use ``pip install -e .`` instead if you want to change the code. You can then
+start the scripts via the command line:
 
 .. code-block:: sh
 
     python -m tools4zettelkasten
 
-You will have to install the missing dependencies via pip. So you may want to
-use a virtual environment. See https://rreben.github.io/tools4zettelkasten/ for
-further information.
+See https://rreben.github.io/tools4zettelkasten/ for further information.
 
 The graph visualization (the Flask ``/svggraph`` view) renders through
 Graphviz, which requires the system ``dot`` binary in addition to the
@@ -392,7 +401,9 @@ Configuration via ``.env`` file
 -------------------------------
 
 ``tools4zettelkasten`` uses a ``.env`` file in the project root as the single
-source of configuration. Copy the provided example and adjust it to your setup:
+source of configuration. If there is none, the working directory and its parent
+directories are searched for a ``.env`` file. Copy the provided example and
+adjust it to your setup:
 
 .. code-block:: sh
 
@@ -437,35 +448,39 @@ environment variables are set:
 How to use the tools4zettelkasten with Docker?
 ==============================================
 
-A docker image is can be build with the following command:
+A docker image can be built with the following command:
 
 .. code-block:: sh
 
     docker build -t tools4zettelkasten .
 
-The docker image can be started with the following command:
+The image contains the command line, the web UI and Graphviz for the graph
+view. The optional MCP and RAG dependencies are not included. A local ``.env``
+file is not copied into the image.
+
+The web UI is started with the following command. It expects the directory
+structure shown above (``input/``, ``mycelium/`` and ``mycelium/images/``) in
+the mounted directory:
 
 .. code-block:: sh
 
-    docker run -it -v $(pwd)/../zettelkasten:/app/zettelkasten --rm tools4zettelkasten bash
+    docker run -it --rm -p 127.0.0.1:5001:5001 -v $(pwd)/../zettelkasten:/app/zettelkasten tools4zettelkasten
 
-You should then see the container in Docker Desktop. You can then use the
-command line to run the tools4zettelkasten. in the terminal.
+The web UI can be accessed via http://localhost:5001. It has no login, so keep
+the port bound to ``127.0.0.1`` as shown. Add ``-e READ_ONLY=true`` to disable
+editing.
+
+To use the command line, start a shell in the container:
+
+.. code-block:: sh
+
+    docker run -it --rm -v $(pwd)/../zettelkasten:/app/zettelkasten tools4zettelkasten bash
+
+and run the commands there:
 
 .. code-block:: sh
 
     python -m tools4zettelkasten stage
-
-The flask server can be started with the following command:
-
-.. code-block:: sh
-
-    docker run -it --rm -p 5001:5001 -v $(pwd)/../zettelkasten:/app/zettelkasten tools4zettelkasten
-
-The flask server can be accessed via http://localhost:5001.
-
-
-
 
 Running the web UI on a server (read-only)
 ==========================================

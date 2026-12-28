@@ -6,9 +6,12 @@
 import os
 import logging
 
-from dotenv import load_dotenv
+from dotenv import find_dotenv, load_dotenv
 
-load_dotenv(override=False)
+# find_dotenv() searches upwards from this file, which finds the .env of a
+# cloned repository. An installed package lives in site-packages, so fall back
+# to searching upwards from the working directory.
+load_dotenv(find_dotenv() or find_dotenv(usecwd=True), override=False)
 
 logger = logging.getLogger(__name__)
 

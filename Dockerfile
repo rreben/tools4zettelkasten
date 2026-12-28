@@ -1,25 +1,29 @@
-# Verwende ein Python-Basis-Image
-FROM python:3.9-slim
+FROM python:3.12-slim
 
-# Setze Arbeitsverzeichnis im Container
+# The graph view renders through the Graphviz "dot" binary.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends graphviz \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
-# Kopiere die Projektdateien in den Container
+# Install the dependencies first, so that code changes do not invalidate
+# this layer.
+COPY requirements.txt /app/
+RUN pip install --no-cache-dir -r requirements.txt gunicorn
+
 COPY . /app
 
-# Installiere die Abhängigkeiten
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Installiere Entwicklungsabhängigkeiten (optional, falls benötigt)
-RUN pip install --no-cache-dir -r dev_requirements.txt
-
-# Setze Umgebungsvariablen für den Zettelkasten
 ENV ZETTELKASTEN=/app/zettelkasten/mycelium
 ENV ZETTELKASTEN_INPUT=/app/zettelkasten/input
 ENV ZETTELKASTEN_IMAGES=/app/zettelkasten/mycelium/images
 
-# Exponiere den Port für den Flask-Server
-EXPOSE 5000
+# Allows the container to start without a mounted Zettelkasten.
+RUN mkdir -p "$ZETTELKASTEN_INPUT" "$ZETTELKASTEN_IMAGES"
 
-# Standardbefehl zum Starten des Programms
-CMD ["python", "-m", "tools4zettelkasten"]
+EXPOSE 5001
+
+# The "start" command binds to 127.0.0.1 inside the container and runs the
+# Flask debugger, so the web UI is served by gunicorn instead. One worker is
+# enough and shares the random secret key between all requests.
+CMD ["gunicorn", "--bind", "0.0.0.0:5001", "--workers", "1", "--threads", "4", "tools4zettelkasten.flask_views:app"]
