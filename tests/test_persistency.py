@@ -70,9 +70,8 @@ def test_list_of_filenames_from_directory(tmp_path):
     second_testfile = test_sub_dir / "test_scnd.md"
     second_testfile.write_text("some other info")
     list_of_filenames = zt.persistency.list_of_filenames_from_directory(str(test_sub_dir))
-    assert len(list_of_filenames) == 2
-    assert list_of_filenames[1] == "test.md"
-    assert list_of_filenames[0] == "test_scnd.md"
+    # The order of os.listdir() depends on the file system
+    assert sorted(list_of_filenames) == ["test.md", "test_scnd.md"]
 
 
 def test_is_text_file():
