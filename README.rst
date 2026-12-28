@@ -165,6 +165,32 @@ access to the Zettelkasten, so the export also works in read-only mode.
 
 .. end_marker_how_to_use_tools4zettelkasten_do_not_remove
 
+MCP server: use your Zettelkasten from an AI client
+===================================================
+
+``tools4zettelkasten`` can run as an MCP (Model Context Protocol) server, so
+that clients such as Claude can search, stage and reorganize your notes.
+
+The MCP dependency is optional and requires Python 3.10 or newer. Install it
+from the project directory with:
+
+.. code-block:: sh
+
+    pip install '.[mcp]'
+
+This installs version 1 of the MCP SDK (``mcp>=1.28,<2``). Version 2 renamed
+the interfaces the server uses and is not supported yet.
+
+Configure your client to start the server with:
+
+.. code-block:: sh
+
+    tools4zettelkasten mcp
+
+The server talks to the client via stdin and stdout. Therefore this command
+prints no banner, and all messages for humans go to stderr. If a configured
+directory does not exist, the server logs a warning and starts anyway.
+
 RAG: Chat with your Zettelkasten
 =================================
 

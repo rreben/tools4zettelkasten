@@ -317,7 +317,12 @@ def show_banner():
 
 
 @click.group()
-def messages():
+@click.pass_context
+def messages(ctx):
+    if ctx.invoked_subcommand == 'mcp':
+        # The MCP stdio transport reserves stdout for JSON-RPC messages.
+        # run_server() checks the directories itself and only logs warnings.
+        return
     show_banner()
     init(autoreset=True)
     print('Initializing of tools4zettelkasten ...')
@@ -413,10 +418,12 @@ def settings():
 def mcp():
     try:
         from . import mcp_server
-        mcp_server.run_server()
-    except ImportError:
-        print(Fore.RED + "MCP dependencies not installed.")
-        print("Install with: pip install 'tools4zettelkasten[mcp]'")
+    except ImportError as e:
+        raise click.ClickException(
+            f"MCP SDK missing or incompatible: {e}\n"
+            "Install a compatible version with: "
+            "pip install 'mcp[cli]>=1.28,<2'")
+    mcp_server.run_server()
 
 
 @click.command(help='sync zettelkasten into vector database')

@@ -43,7 +43,7 @@ setup(
         'zipp'
     ],
     extras_require={
-        'mcp': ['mcp[cli]>=1.0.0'],
+        'mcp': ['mcp[cli]>=1.28,<2'],
         'rag': [
             'chromadb>=0.4.0',
             'sentence-transformers>=2.2.0',

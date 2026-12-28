@@ -2,7 +2,7 @@
 # Copyright (c) 2021 Dr. Rupert Rebentisch
 # Licensed under the MIT license
 
-import logging
+import sys
 from . import handle_filenames as hf
 from . import cli as cli
 from . import settings as set
@@ -33,9 +33,9 @@ def generate_list_of_link_correction_commands(
     commands = {}
 
     def report(filename, reason, target):
-        if unresolved is None:
-            logging.warning("%s: %s link target %s", filename, reason, target)
-        else:
+        # MCP reserves stdout for JSON-RPC, even during a preview.
+        print(f"{filename}: {reason} link target {target}", file=sys.stderr)
+        if unresolved is not None:
             unresolved.append(dict(file=filename, reason=reason, target=target))
 
     for source, dest in _note_destinations(persistencyManager, files, report):

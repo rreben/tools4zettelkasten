@@ -4,7 +4,7 @@ from tools4zettelkasten import reorganize as ro
 from tools4zettelkasten.persistency import PersistencyManager
 
 
-def test_unresolved_ids_never_produce_replacements(tmp_path, caplog):
+def test_unresolved_ids_never_produce_replacements(tmp_path, capsys):
     (tmp_path / '1_Source_000000001.md').write_text(
         '[missing](Old_deadbeef0.md) [ambiguous](Old_edcba9876.md)')
     (tmp_path / '2_First_edcba9876.md').write_text('First')
@@ -12,8 +12,10 @@ def test_unresolved_ids_never_produce_replacements(tmp_path, caplog):
 
     assert ro.generate_list_of_link_correction_commands(
         PersistencyManager(tmp_path)) == []
-    assert 'deadbeef0' in caplog.text
-    assert 'edcba9876' in caplog.text
+    captured = capsys.readouterr()
+    assert captured.out == ''
+    assert 'deadbeef0' in captured.err
+    assert 'edcba9876' in captured.err
 
 
 def test_corrects_only_the_destination_of_a_local_link(tmp_path, monkeypatch):
