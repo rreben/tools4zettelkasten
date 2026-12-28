@@ -645,7 +645,8 @@ def preview_reorganize() -> dict[str, Any]:
     """Preview what reorganization would do.
 
     Shows planned renames to normalize the ordering scheme.
-    Also shows files that need IDs added.
+    Also shows files that need IDs added and link edits after renaming.
+    See unresolved_links for destinations that require manual review.
     """
     manager = get_zettelkasten_manager()
     files = manager.get_list_of_filenames()
@@ -663,9 +664,12 @@ def preview_reorganize() -> dict[str, Any]:
     rename_commands = ro.create_rename_commands(potential_changes)
 
     # Get link corrections
-    link_commands = ro.generate_list_of_link_correction_commands(manager)
+    unresolved = []
+    link_commands = ro.generate_list_of_link_correction_commands(
+        manager, unresolved, rename_commands)
 
     return {
+        "unresolved_links": unresolved,
         "add_ids": [{"old": cmd.old_filename, "new": cmd.new_filename} for cmd in id_commands],
         "add_orderings": [{"old": cmd.old_filename, "new": cmd.new_filename} for cmd in ordering_commands],
         "rename_for_ordering": [{"old": cmd.old_filename, "new": cmd.new_filename} for cmd in rename_commands],
@@ -678,7 +682,8 @@ def preview_reorganize() -> dict[str, Any]:
             "files_needing_ids": len(id_commands),
             "files_needing_orderings": len(ordering_commands),
             "files_to_rename": len(rename_commands),
-            "links_to_fix": len(link_commands)
+            "links_to_fix": len(link_commands),
+            "unresolved_links": len(unresolved)
         }
     }
 
@@ -690,7 +695,7 @@ def execute_reorganize(confirm: bool = False) -> dict[str, Any]:
     This will:
     1. Add missing IDs to files
     2. Rename files to normalize the ordering scheme
-    3. Fix broken links
+    3. Fix broken links and list skipped targets in unresolved_links
 
     Args:
         confirm: Must be True to actually execute changes
@@ -708,6 +713,7 @@ def execute_reorganize(confirm: bool = False) -> dict[str, Any]:
         "ids_added": 0,
         "files_renamed": 0,
         "links_fixed": 0,
+        "unresolved_links": [],
         "errors": []
     }
 
@@ -741,12 +747,11 @@ def execute_reorganize(confirm: bool = False) -> dict[str, Any]:
         files = manager.get_list_of_filenames()
 
         # Step 3: Fix links
-        link_commands = ro.generate_list_of_link_correction_commands(manager)
-        for cmd in link_commands:
+        link_commands = ro.generate_list_of_link_correction_commands(
+            manager, results["unresolved_links"])
+        for cmd in reversed(link_commands):
             try:
-                content = manager.get_string_from_file_content(cmd.filename)
-                new_content = content.replace(cmd.to_be_replaced, cmd.replace_with)
-                manager.overwrite_file_content(cmd.filename, new_content)
+                cmd.apply(manager)
                 results["links_fixed"] += 1
             except Exception as e:
                 results["errors"].append(f"Failed to fix link in {cmd.filename}: {e}")

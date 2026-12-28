@@ -36,6 +36,15 @@ class Replace_command(Command):
     filename: str
     to_be_replaced: str
     replace_with: str
+    offset: int
+
+    def apply(self, manager):
+        text = manager.get_string_from_file_content(self.filename)
+        end = self.offset + len(self.to_be_replaced)
+        if text[self.offset:end] != self.to_be_replaced:
+            raise ValueError(f"Link changed in {self.filename}")
+        manager.overwrite_file_content(
+            self.filename, text[:self.offset] + self.replace_with + text[end:])
 
 
 @dataclass()
@@ -58,14 +67,9 @@ def batch_replace(
     print(command_list)
     result = prompt(questions)
     if result["proceed"]:
-        for command in command_list:
-            file_content = persistencyManager.get_string_from_file_content(
-                command.filename)
-            new_file_content = file_content.replace(
-                command.to_be_replaced,
-                command.replace_with)
-            persistencyManager.overwrite_file_content(
-                command.filename, new_file_content)
+        # Later edits cannot move the offsets of earlier links.
+        for command in reversed(command_list):
+            command.apply(persistencyManager)
 
 
 def format_rename_output(command_list: list[Rename_command]):
