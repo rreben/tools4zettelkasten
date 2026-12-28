@@ -15,8 +15,9 @@ that does not depend on the author's machine.
 ## Acceptance criteria
 
 1. The workflow runs for every pull request and every push to `master`.
-2. Each run installs the package from scratch with `pip install` and tests the
-   installed copy, not the source checkout.
+2. Each run installs the package from scratch with `pip install` and runs the
+   suite twice: in the source checkout, and against the installed copy outside
+   of it. Tests that inspect files of the checkout only run in the first step.
 3. Python 3.9 (without MCP, whose SDK needs 3.10), 3.10, 3.12 and 3.14 are
    covered.
 4. The MCP server is started and answers through stdio (`tests/test_mcp_stdio.py`).
