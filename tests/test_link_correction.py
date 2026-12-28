@@ -1,5 +1,7 @@
 """Regression tests for Markdown links affected by reorganization."""
 
+import pytest
+
 from tools4zettelkasten import reorganize as ro
 from tools4zettelkasten.persistency import PersistencyManager
 
@@ -115,3 +117,59 @@ def test_reports_invalid_id_and_shared_image_reference_without_edits(tmp_path):
     assert [item['reason'] for item in unresolved] == [
         'malformed', 'shared_image_reference']
     assert source.read_text() == text
+
+
+OLD = '2_07_Old_1234abcde.md'
+NEW = '2_1_New_1234abcde.md'
+
+
+@pytest.mark.parametrize('text', [
+    '[Notwendigkeit und Vollständigkeit]({})',
+    '[ÄÖÜ äöü ß]({})',
+    '[Prozess – ID e90a5ab0d]({})',
+    '[a-b, c. d: "e" „f“ (g)]({})',
+    '[path](../mycelium/{})',
+    '[Zurück – Z. 15](./{}#L15)',
+    '[![icon](icon.png)]({})',
+    '| A | B |\n|---|---|\n| [ä]({}) | b |',
+    'text[^1]\n\n[^1]: [Fußnote]({})',
+    'text[^1]\n\n[^1]: Siehe [Fußnote]({})',
+    '[^1]\n\n[^1]: {}',
+])
+def test_repairs_link_variants_from_issue_6(tmp_path, text):
+    source = tmp_path / '1_Source_000000001.md'
+    source.write_text(text.format(OLD), encoding='utf-8')
+    (tmp_path / NEW).write_text('Target')
+    manager = PersistencyManager(tmp_path)
+    assert ro.find_stale_links(manager) == [
+        {'file': source.name, 'target': OLD, 'current': NEW}]
+    for command in reversed(
+            ro.generate_list_of_link_correction_commands(manager)):
+        command.apply(manager)
+    assert source.read_text(encoding='utf-8') == text.format(NEW)
+    assert ro.find_stale_links(manager) == []
+
+
+def test_missing_and_ambiguous_ids_are_not_stale(tmp_path):
+    (tmp_path / '1_Source_000000001.md').write_text(
+        '[missing](Old_deadbeef0.md) [ambiguous](Old_edcba9876.md) '
+        '[no id](README.md) [current](2_First_edcba9876.md)')
+    (tmp_path / '2_First_edcba9876.md').write_text('First')
+    (tmp_path / '3_Second_edcba9876.md').write_text('Second')
+    assert ro.find_stale_links(PersistencyManager(tmp_path)) == []
+
+
+@pytest.mark.parametrize('proceed, remaining', [(True, 0), (False, 1)])
+def test_cli_reports_remaining_stale_links(
+        tmp_path, monkeypatch, proceed, remaining):
+    from click.testing import CliRunner
+    from tools4zettelkasten import cli
+
+    (tmp_path / '1_Source_000000001.md').write_text(f'[ä]({OLD})')
+    (tmp_path / '2_New_1234abcde.md').write_text('Target')
+    monkeypatch.setattr(cli.st, 'ZETTELKASTEN', str(tmp_path))
+    monkeypatch.setattr(cli, 'prompt', lambda _: {'proceed': proceed})
+    result = CliRunner().invoke(cli.reorganize)
+    assert result.exception is None
+    assert f'{remaining} stale links remaining' in result.output
+    assert (f'{OLD} is now 2_New_1234abcde.md' in result.output) != proceed
