@@ -7,7 +7,9 @@ from . import handle_filenames as hf
 from . import cli as cli
 from . import settings as set
 from .persistency import PersistencyManager
+from .markdown_links import destinations, note_id
 from dataclasses import dataclass
+from functools import partial
 import re
 
 
@@ -20,115 +22,70 @@ class Link:
 
 
 def generate_list_of_link_correction_commands(
-        persistencyManager: PersistencyManager):
-    command_list = []
-    list_of_invalid_links = get_list_of_invalid_links(persistencyManager)
-    files_dict = generate_dictionary(
-        persistencyManager.get_list_of_filenames())
-    for invalid_link in list_of_invalid_links:
-        target = invalid_link.target
-        target_id = hf.get_filename_components(target)[2]
-        valid_target = ''
-        if target_id in files_dict:
-            valid_target = files_dict[target_id]
+        persistencyManager: PersistencyManager, unresolved=None, renames=()):
+    """Plan edits against one inventory, after filename changes."""
+    files = persistencyManager.get_list_of_filenames()
+    # Preview must read today's files but resolve against the planned names.
+    renamed = {cmd.old_filename: cmd.new_filename for cmd in renames}
+    planned = [renamed.get(name, name) for name in files]
+    targets = generate_dictionary(planned)
+    existing = frozenset(planned)
+    commands = {}
+
+    def report(filename, reason, target):
+        if unresolved is None:
+            logging.warning("%s: %s link target %s", filename, reason, target)
         else:
-            print(
-                "no file with id: " +
-                str(target_id) +
-                " found for link in file: " +
-                invalid_link.source +
-                "Pls correct manually")
-        command = cli.Replace_command(
-            filename=invalid_link.source,
-            to_be_replaced=(
-                "[" + invalid_link.description + "]"
-                + "(" + target + ")"),
-            replace_with=(
-                "[" + invalid_link.description + "]"
-                + "(" + valid_target + ")"
-            )
-        )
-        command_list.append(command)
-    return command_list
+            unresolved.append(dict(file=filename, reason=reason, target=target))
+
+    for source, dest in _note_destinations(persistencyManager, files, report):
+        if dest.filename in existing:
+            continue
+        identifier = note_id(dest.filename)
+        if not identifier:
+            report(source, 'malformed', dest.filename)
+            continue
+        if dest.shared_image:
+            report(source, 'shared_image_reference', dest.filename)
+            continue
+        target = targets.get(identifier)
+        if not target:
+            reason = "ambiguous" if identifier in targets else "missing"
+            report(source, reason, dest.filename)
+            continue
+        # Several links can share one reference definition.
+        commands[source, dest.offset] = cli.Replace_command(
+            source, dest.original, dest.with_filename(target), dest.offset)
+    return [commands[key] for key in sorted(commands)]
+
+
+def _note_destinations(manager, files, report=None):
+    for filename in files:
+        if manager.is_markdown_file(filename):
+            content = manager.get_string_from_file_content(filename)
+            wiki = partial(report, filename, 'wiki') if report else None
+            for dest in destinations(content, on_wiki=wiki):
+                yield filename, dest
 
 
 def get_list_of_invalid_links(persistency_manager: PersistencyManager):
-    invalid_links = []
-    for file in persistency_manager.get_list_of_filenames():
-        lines_of_filecontent = (
-            persistency_manager.get_file_content(filename=file))
-        if len(lines_of_filecontent) > 0:
-            list_of_links_in_file = (
-                get_list_of_links_from_file(
-                    file,
-                    lines_of_filecontent=lines_of_filecontent))
-        else:
-            logging.error("empty file: " + file)
-        for link in list_of_links_in_file:
-            if not persistency_manager.is_file_existing(link.target):
-                invalid_links.append(link)
-    return invalid_links
+    files = persistency_manager.get_list_of_filenames()
+    existing = frozenset(files)
+    return [Link(source, dest.label, dest.filename)
+            for source, dest in _note_destinations(persistency_manager, files)
+            if dest.filename not in existing]
 
 
 def get_list_of_links(persistency_manager: PersistencyManager):
-    list_of_links = []
-    for file in persistency_manager.get_list_of_filenames():
-        lines_of_filecontent = (
-            persistency_manager.get_file_content(filename=file))
-        list_of_links_in_file = []
-        if len(lines_of_filecontent) > 0:
-            list_of_links_in_file = (
-                get_list_of_links_from_file(
-                    file,
-                    lines_of_filecontent=lines_of_filecontent))
-        else:
-            logging.error("empty file: " + file)
-        for link in list_of_links_in_file:
-            list_of_links.append(link)
-    return list_of_links
+    files = persistency_manager.get_list_of_filenames()
+    return [Link(source, dest.label, dest.filename)
+            for source, dest in _note_destinations(persistency_manager, files)]
 
 
 def get_list_of_links_from_file(filename, lines_of_filecontent):
-    """find all links in a file
-
-    Only links to other files are returned. Links for images are ignored.
-
-    :param lines_of_filecontent: the content of the file as list of strings
-    :type lines_of_filecontent: list of strings
-    :return: list of Link dataclass objects
-    :rtype: list of Link objects
-    """
-    list_of_links = []
-    # there might be multiple links in one line
-    # there might be links to images
-    link_reg_ex = re.compile(
-        r'!{0,1}\[[a-zA-Z0-9_ !]*\]\([a-zA-Z0-9_]*\.md\)')
-    link_reg_ex_with_groups = re.compile(
-        r'\[([a-zA-Z0-9_ !]*)\]\(([a-zA-Z0-9_]*\.md)\)')
-    for line in lines_of_filecontent:
-        # first we gather all links from a given line
-        # we do not use groups here, because
-        # it is easier to process groups within each found link
-        links_found_strings = link_reg_ex.findall(line)
-        for link_found in links_found_strings:
-            # If the line contains one ore more links
-            # each link is tested if it is a link to an image
-            # which schould be ignored
-            if (
-                isinstance(link_found, str)
-                and
-                link_found[0] != '!'
-            ):
-                # We then match the description and the target and
-                # form the result to a Link object
-                link_match = link_reg_ex_with_groups.search(link_found)
-                if link_match:
-                    list_of_links.append(
-                        Link(
-                            filename,
-                            link_match.group(1),
-                            link_match.group(2)))
-    return list_of_links
+    """Return local links using the note basename for graph lookups."""
+    return [Link(filename, dest.label, dest.filename)
+            for dest in destinations(''.join(lines_of_filecontent))]
 
 
 def attach_missing_orderings(file_name_list):
@@ -188,19 +145,14 @@ def attach_missing_ids(file_name_list):
     return command_list
 
 
-def generate_dictionary(zettelkasten_list: list[str]) -> dict[str, str]:
-    """generates a list from a list of Zettelkasten filenames
-
-    :param zettelkasten_list: List of filenames in the Zettelkasten
-    :type zettelkasten_list: list[str]
-    :return: dictionary with the id as keys and the filename as values
-    :rtype: dictionary
-    """
-    zettelkasten_dict = {}
+def generate_dictionary(zettelkasten_list: list[str]):
+    """Map stable IDs to filenames, marking ambiguous IDs with None."""
+    targets = {}
     for filename in zettelkasten_list:
-        zettelkasten_dict[
-            hf.get_filename_components(filename=filename)[2]] = filename
-    return zettelkasten_dict
+        identifier = note_id(filename)
+        if identifier and filename.lower().endswith('.md'):
+            targets[identifier] = filename if identifier not in targets else None
+    return targets
 
 
 def generate_tokenized_list(zettelkasten_list):

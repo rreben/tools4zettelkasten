@@ -119,6 +119,19 @@ follows:
 This way you will always have a clean alphanumeric numbering of the Zettel /
 Markdown files.
 
+After renaming, ``reorganize`` uses the nine-character ID to repair local
+Markdown links. For example, ``[Zurück](./old_e0d27e3ad.md#L15)`` keeps its
+label, relative directory and line reference when the filename changes.
+Queries and link titles are preserved too. A destination without ``.md``
+gets the full filename. Reference links are repaired at their definition.
+
+External links, images and code examples stay unchanged. The CLI warns
+when an ID is missing, malformed or ambiguous, a reference definition
+also serves an image, or a note uses Wiki syntax such as ``[[note|label]]``.
+Check these links manually. The MCP tools ``preview_reorganize`` and
+``execute_reorganize`` return these cases in ``unresolved_links`` with the
+source file, target and reason.
+
 Collection: export an excerpt as PDF or Markdown
 ------------------------------------------------
 
@@ -195,10 +208,9 @@ every editing session to keep the vector database up to date.
       Metadata:  12 zettel updated (ordering/filename changes)
     Done. 146 zettel in vector database.
 
-After a ``reorganize`` (which only changes ordering and filenames, not content),
-the sync will detect that no re-embedding is needed and only update metadata.
-This is achieved by normalizing markdown link targets to their stable Zettel IDs
-before computing content hashes.
+After ``reorganize``, sync can update metadata alone when the normalized
+note text is unchanged. It normalizes recognized Markdown link targets
+to their stable Zettel IDs before comparing content.
 
 Additional options:
 

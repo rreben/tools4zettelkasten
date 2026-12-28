@@ -30,6 +30,7 @@ setup(
         'itsdangerous',
         'Jinja2',
         'Markdown',
+        'markdown-it-py>=3',
         'MarkupSafe',
         'pfzy',
         'prompt-toolkit',

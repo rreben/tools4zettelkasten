@@ -2,6 +2,8 @@
 # Copyright (c) 2021 Dr. Rupert Rebentisch
 # Licensed under the MIT license
 
+from textwrap import dedent
+
 from .context import tools4zettelkasten as zt
 import re
 
@@ -11,7 +13,8 @@ def test_get_list_of_invalid_links(tmp_path):
     ToDo:
     * Write Test
     """
-    content = """# A file containing links
+    content = dedent("""\
+    # A file containing links
 
     some text. some more text.
 
@@ -23,7 +26,7 @@ def test_get_list_of_invalid_links(tmp_path):
     ![image link](some_image.jpg)
 
     [a third link](1_1_a_Thought_on_first_topic_2c3c34ff5.md) and [a fourth link](2_3_a_Thought_on_Second_Topic_176fb43ae.md) test # noqa
-    more to come"""
+    more to come""")
     test_sub_dir = tmp_path / "subdir"
     test_sub_dir.mkdir()
     persistency_manager = zt.persistency.PersistencyManager(test_sub_dir)
@@ -236,7 +239,8 @@ def test_create_rename_commands():
 def test_get_list_of_links_from_file(tmpdir):
     p = tmpdir.mkdir("subdir").join(
         "1_05_a_file_containinglinks_2af216153.md")
-    content = """# A file containing links
+    content = dedent("""\
+    # A file containing links
 
     some text. some more text.
 
@@ -248,7 +252,7 @@ def test_get_list_of_links_from_file(tmpdir):
     ![image link](some_image.jpg)
 
     [a third link](1_1_a_Thought_on_first_topic_2c3c34ff5.md) and [a fourth link](2_3_a_Thought_on_Second_Topic_176fb43ae.md) test # noqa
-    more to come"""
+    more to come""")
     p.write(content)
     assert p.read() == content
     assert len(tmpdir.listdir()) == 1

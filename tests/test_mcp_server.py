@@ -156,3 +156,50 @@ def test_mcp_server_no_importlib():
     server_path = Path(__file__).parent.parent / 'tools4zettelkasten' / 'mcp_server.py'
     server_code = server_path.read_text()
     assert 'importlib' not in server_code
+
+
+@requires_mcp
+def test_reorganize_reports_missing_ambiguous_and_wiki_links(tmp_path, monkeypatch):
+    monkeypatch.setattr(mcp_module.st, 'ZETTELKASTEN', str(tmp_path))
+    text = ('[missing](Old_000000004.md) [ambiguous](Old_000000002.md)\n'
+            '[[Old_000000002|Wiki]] [[Other]] ![[image.png]]\n'
+            '[[1]](https://example.org) `[[example]]`')
+    (tmp_path / '1_Source_000000001.md').write_text(text)
+    (tmp_path / '2_First_000000002.md').write_text('First')
+    (tmp_path / '3_Second_000000002.md').write_text('Second')
+
+    preview = mcp_module.preview_reorganize()
+    assert not preview['fix_links']
+    assert preview['summary']['unresolved_links'] == 5
+    result = mcp_module.execute_reorganize(confirm=True)
+    assert result['links_fixed'] == 0
+    assert result['unresolved_links'] == preview['unresolved_links']
+    assert sorted(item['reason'] for item in result['unresolved_links']) == [
+        'ambiguous', 'missing', 'wiki', 'wiki', 'wiki']
+    assert (tmp_path / '1_Source_000000001.md').read_text() == text
+
+
+@requires_mcp
+def test_reorganize_repairs_links_after_moving_the_target(tmp_path, monkeypatch):
+    monkeypatch.setattr(mcp_module.st, 'ZETTELKASTEN', str(tmp_path))
+    source = tmp_path / '1_Source_000000001.md'
+    old = '3_Target_000000003.md'
+    new = '2_Target_000000003.md'
+    link = f'[Zurück – Zeile 15](./{old}#L15)'
+    source.write_text(f'{link} {link} `{link}`', encoding='utf-8')
+    (tmp_path / old).write_text('Target')
+
+    preview = mcp_module.preview_reorganize()
+    assert preview['summary']['links_to_fix'] == 2
+    assert all(edit['new_link'] == link.replace(old, new)
+               for edit in preview['fix_links'])
+    assert (tmp_path / old).is_file()
+    result = mcp_module.execute_reorganize(confirm=True)
+    assert result['links_fixed'] == 2
+    assert not result['errors'] and not result['unresolved_links']
+    assert (tmp_path / new).is_file()
+    fixed = link.replace(old, new)
+    assert source.read_text(encoding='utf-8') == f'{fixed} {fixed} `{link}`'
+    assert not mcp_module.preview_reorganize()['fix_links']
+    assert not zt.reorganize.get_list_of_invalid_links(
+        mcp_module.get_zettelkasten_manager())
