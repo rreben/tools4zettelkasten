@@ -3,6 +3,7 @@
 # Licensed under the MIT license
 
 import os
+import sys
 import logging
 from pathlib import Path
 
@@ -37,7 +38,8 @@ def rename_file(directory, oldfilename, newfilename):
         oldfile = directory / oldfilename
         newfile = directory / newfilename
         os.rename(oldfile, newfile)
-        print('renamed: ', oldfile, ' with: ', newfile)
+        # stdout is reserved for JSON-RPC when called from the MCP server
+        print('renamed: ', oldfile, ' with: ', newfile, file=sys.stderr)
     else:
         logging.error(
             "rename-error: directrory "

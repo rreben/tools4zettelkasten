@@ -3,6 +3,7 @@
 # Licensed under the MIT license
 
 import logging
+import sys
 from . import handle_filenames as hf
 from . import cli as cli
 from . import settings as set
@@ -37,7 +38,8 @@ def generate_list_of_link_correction_commands(
                 str(target_id) +
                 " found for link in file: " +
                 invalid_link.source +
-                "Pls correct manually")
+                "Pls correct manually",
+                file=sys.stderr)  # stdout is reserved for JSON-RPC (MCP)
         command = cli.Replace_command(
             filename=invalid_link.source,
             to_be_replaced=(
