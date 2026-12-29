@@ -84,7 +84,9 @@ my
 https://www.mycelium-of-knowledge.org/step-by-step-instructions-for-setup-and-use-of-the-zettelkasten/
 for more information on how and why (!) you should name the files accodring to
 the naming convention). The name will be formed from the title in the markdown
-file (e.g. ``title`` in ``# title``).
+file (e.g. ``title`` in ``# title``). Repeated underscores in the title portion
+of the filename become a single underscore. If the generated name is already
+in use, staging reports the collision and keeps both files.
 
 With the ``reorganize`` command you can change the alphanumeric numbering of
 the Zettel / Markdown files in your Zettelkasten directory.

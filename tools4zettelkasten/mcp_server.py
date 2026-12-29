@@ -163,7 +163,7 @@ def stage_file(filename: str, fully: bool = True) -> dict[str, Any]:
         note = hf.create_Note(filename)
         current = hf.create_filename(note.ordering, new_base, note.id)
         if current != filename:
-            manager.rename_file(filename, current)
+            manager.rename_file(filename, current, overwrite=False)
 
         if fully:
             # Step 2: attach missing ID (reuse CLI/reorganize logic)

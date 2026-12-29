@@ -56,6 +56,21 @@ def test_stage_file_not_fully(tmp_input):
 
 
 @requires_mcp
+def test_stage_file_preserves_notes_on_title_collision(tmp_input):
+    source = tmp_input / "draft.md"
+    source.write_text("# Topic A / aka A\n", encoding="utf-8")
+    destination = tmp_input / "Topic_A_aka_A.md"
+    destination.write_text("# Topic A aka A\n", encoding="utf-8")
+
+    result = mcp_module.stage_file(source.name, fully=False)
+
+    assert result["success"] is False
+    assert destination.name in result["error"]
+    assert source.read_text(encoding="utf-8") == "# Topic A / aka A\n"
+    assert destination.read_text(encoding="utf-8") == "# Topic A aka A\n"
+
+
+@requires_mcp
 def test_stage_file_idempotent(tmp_input):
     first = mcp_module.stage_file("aaa.md")["new_name"]
     second = mcp_module.stage_file(first)  # already a valid name
