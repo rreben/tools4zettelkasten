@@ -141,7 +141,7 @@ def create_base_filename_from_title(title):
     filename_base = filename_base.replace(" ", "_")
     # remove special characters like ?
     filename_base = re.sub('[^A-Za-z0-9_]+', '', filename_base)
-    return filename_base
+    return re.sub(r'_{2,}', '_', filename_base)
 
 
 def get_filename_components(filename):

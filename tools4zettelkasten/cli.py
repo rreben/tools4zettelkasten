@@ -340,7 +340,12 @@ def messages(ctx):
 def stage(fully):
     persistencyManager = PersistencyManager(
         st.ZETTELKASTEN_INPUT)
-    stg.process_files_from_input(persistencyManager)
+    try:
+        stg.process_files_from_input(persistencyManager)
+    except FileExistsError as error:
+        raise click.ClickException(
+            f"Cannot stage a note because {error.filename} already exists."
+        ) from error
     if fully:
         print('Searching for missing IDs')
         batch_rename(

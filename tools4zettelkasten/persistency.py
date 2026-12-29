@@ -23,7 +23,7 @@ def is_file_existing(directory, filename) -> bool:
             + directory + " not found")
 
 
-def rename_file(directory, oldfilename, newfilename):
+def rename_file(directory, oldfilename, newfilename, *, overwrite=True):
     """renames a file in a directory
 
     :param directory: the name of the directory containing the file
@@ -33,11 +33,25 @@ def rename_file(directory, oldfilename, newfilename):
     :type oldfilename: string
     :param newfilename: new name of the file
     :type newfilename: string
+    :param overwrite: Allow replacement on platforms where os.rename permits it
     """
     if os.path.exists(directory):
         oldfile = directory / oldfilename
         newfile = directory / newfilename
-        os.rename(oldfile, newfile)
+        if overwrite or (
+            newfile.exists()
+            and not newfile.is_symlink()
+            and oldfile.samefile(newfile)
+        ):
+            os.rename(oldfile, newfile)
+        else:
+            # Reserve the destination so a concurrent staging run cannot claim it.
+            newfile.touch(exist_ok=False)
+            try:
+                oldfile.replace(newfile)
+            except OSError:
+                newfile.unlink(missing_ok=True)
+                raise
         # stdout is reserved for JSON-RPC when called from the MCP server
         print('renamed: ', oldfile, ' with: ', newfile, file=sys.stderr)
     else:
@@ -141,8 +155,9 @@ class PersistencyManager:
     def is_text_file(self, filename):
         return is_text_file(filename)
 
-    def rename_file(self, oldfilename, newfilename):
+    def rename_file(self, oldfilename, newfilename, *, overwrite=True):
         rename_file(
             directory=self.directory,
             oldfilename=oldfilename,
-            newfilename=newfilename)
+            newfilename=newfilename,
+            overwrite=overwrite)

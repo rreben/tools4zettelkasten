@@ -25,9 +25,9 @@ def process_txt_file(persistencyManager: PersistencyManager, filename):
             note = hf.create_Note(filename)
             ordering = note.ordering
             id = note.id
-        if hf.create_filename(ordering, newbasefilename, id) != filename:
-            persistencyManager.rename_file(
-                filename, hf.create_filename(ordering, newbasefilename, id))
+        new_filename = hf.create_filename(ordering, newbasefilename, id)
+        if new_filename != filename:
+            persistencyManager.rename_file(filename, new_filename, overwrite=False)
 
 
 def process_files_from_input(persistencyManager: PersistencyManager):
