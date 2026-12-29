@@ -2,6 +2,7 @@ doc8==0.10.1
 virtualenv==20.4.2
 pytest==7.1.1
 restructuredtext-lint==1.4.0
+setuptools>=42
 Sphinx==4.4.0
 sphinxcontrib-applehelp==1.0.2
 sphinxcontrib-devhelp==1.0.2
