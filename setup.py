@@ -10,7 +10,7 @@ with open("README.rst", "r", encoding="utf-8") as fh:
 
 setup(
     name='tools4zettelkasten',
-    packages=find_packages(),
+    packages=find_packages(include=['tools4zettelkasten*']),
     description=(
         'This project provides tools to setup' +
         'a Zettelkasten System based on simple interlinked markdown files'),
@@ -37,6 +37,7 @@ setup(
         'pyfiglet',
         'python-dotenv',
         'Pygments',
+        'pymdown-extensions>=10.0',
         'wcwidth',
         'Werkzeug',
         'WTForms',
@@ -50,8 +51,9 @@ setup(
             'openai>=1.0.0',
         ],
     },
+    # The data files (VERSION, templates, static files) are listed in
+    # MANIFEST.in.
     include_package_data=True,
-    package_data={'': ['tools4zettelkasten/VERSION']},
     entry_points={
         'console_scripts': [
             'tools4zettelkasten = tools4zettelkasten:ZettelkastenTools.run'

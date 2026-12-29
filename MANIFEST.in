@@ -1,1 +1,3 @@
 include tools4zettelkasten/VERSION
+recursive-include tools4zettelkasten/flask_frontend *
+global-exclude .DS_Store

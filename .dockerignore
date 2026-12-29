@@ -1,0 +1,16 @@
+# Local configuration and secrets must not end up in the image.
+.env
+.git
+.vscode
+**/__pycache__
+**/.DS_Store
+.pytest_cache
+venv
+.venv
+env
+venvonwindows
+build
+dist
+*.egg-info
+experiments
+~

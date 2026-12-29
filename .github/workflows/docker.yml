@@ -1,0 +1,34 @@
+name: Docker image
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t tools4zettelkasten .
+      - name: Create a sample Zettelkasten
+        run: |
+          mkdir -p "$RUNNER_TEMP/zettelkasten/input" "$RUNNER_TEMP/zettelkasten/mycelium/images"
+          printf '# Hello\n\nA first note.\n' > "$RUNNER_TEMP/zettelkasten/mycelium/1_Hello_abcdef123.md"
+      - name: Request the pages of the web UI
+        run: |
+          docker run -d --name web -p 127.0.0.1:5001:5001 \
+            -v "$RUNNER_TEMP/zettelkasten:/app/zettelkasten" tools4zettelkasten
+          curl -sSf -o /dev/null --retry 10 --retry-delay 1 --retry-all-errors http://127.0.0.1:5001/
+          curl -sSf http://127.0.0.1:5001/1_Hello_abcdef123.md | grep "A first note."
+          curl -sSf http://127.0.0.1:5001/svggraph | grep "<svg"
+      - name: Run the command line
+        run: docker exec web python -m tools4zettelkasten settings
+      - name: Show the container log
+        if: failure()
+        run: docker logs web
